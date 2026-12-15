@@ -1,0 +1,14 @@
+import { z } from 'zod';
+const objectId = z.string().regex(/^[a-f\d]{24}$/i);
+const option = z.object({ key: z.string().regex(/^[A-F]$/).transform((v) => v.toUpperCase()), text: z.string().trim().min(1).max(300) });
+export const quizIdSchema = z.object({ quizId: objectId });
+export const sessionIdSchema = z.object({ sessionId: objectId });
+export const questionIdSchema = z.object({ questionId: objectId });
+export const createQuizSchema = z.object({ title: z.string().trim().min(2).max(120), description: z.string().trim().max(500).optional() }).strict();
+export const updateQuizSchema = z.object({ title: z.string().trim().min(2).max(120).optional(), description: z.string().trim().max(500).optional(), status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).optional() }).strict().refine((v) => Object.keys(v).length > 0);
+const questionFields = z.object({ questionText: z.string().trim().min(3).max(1000), options: z.array(option).min(2).max(6), correctOptionKey: z.string().regex(/^[A-F]$/).transform((v) => v.toUpperCase()), timeLimitSeconds: z.number().int().min(15).max(20).default(20), points: z.number().int().min(0).max(10000).default(100), speedBonusMax: z.number().int().min(0).max(50).default(50), displayOrder: z.number().int().min(0).default(0), isActive: z.boolean().default(true) });
+export const createQuestionSchema = questionFields.strict().refine((v) => new Set(v.options.map((o) => o.key)).size === v.options.length && v.options.some((o) => o.key === v.correctOptionKey), { message: 'Pilihan harus unik dan jawaban benar harus tersedia' });
+export const updateQuestionSchema = questionFields.partial().strict().refine((v) => Object.keys(v).length > 0);
+export const answerSchema = z.object({ eventId: z.string().uuid(), selectedOptionKey: z.string().regex(/^[A-F]$/).transform((v) => v.toUpperCase()) }).strict();
+export const createSessionSchema = z.object({ quizId: objectId }).strict();
+export const reorderQuestionsSchema = z.object({ questionIds: z.array(objectId).min(1).max(100) }).strict();
