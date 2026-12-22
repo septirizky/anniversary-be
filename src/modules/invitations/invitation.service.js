@@ -108,6 +108,9 @@ export async function createInvitationBatch(rows, actor, requestId) {
       results = created.map((invitation, index) => ({
         recipientName: invitation.recipientName,
         recipientPhone: invitation.recipientPhone,
+        attendeeLimit: invitation.attendeeLimit,
+        note: invitation.note,
+        sentBy: invitation.sentBy,
         invitationCode: invitation.invitationCode,
         url: invitationShortUrl(generated[index].shortCode),
       }));
@@ -118,7 +121,8 @@ export async function createInvitationBatch(rows, actor, requestId) {
   }
 }
 
-export const companionName = (inviteeName) => `${String(inviteeName).trim().slice(0, 116)} +1`;
+// Default name of the n-th companion: "Name +1", "Name +2", …
+export const companionName = (inviteeName, number = 1) => `${String(inviteeName).trim().slice(0, 115)} +${number}`;
 
 // Claims the requested character for the invitation, or a random available one when none
 // was requested. Returns null only when every character is taken.
@@ -163,10 +167,10 @@ export async function submitRsvp(token, body, requestId) {
         await AuditLog.create([{ action: 'INVITATION_RSVP_DECLINED', entityType: 'invitation', entityId: invitation._id, requestId }], { session });
         result = { response: 'DECLINED', invitationCode: changed.invitationCode, tickets: [] };
       } else {
-        if (body.attendees.length > invitation.attendeeLimit) throw new AppError(400, 'INVITATION_CAPACITY_EXCEEDED', 'This invitation admits a maximum of two guests');
-        // The guest may type their companion's name; without one the +1 is registered as
-        // "<invitee> +1".
-        const attendees = body.attendees.map((attendee, index) => (index === 0 ? attendee : { ...attendee, fullName: attendee.fullName?.trim() || companionName(body.attendees[0].fullName) }));
+        if (body.attendees.length > invitation.attendeeLimit) throw new AppError(400, 'INVITATION_CAPACITY_EXCEEDED', `This invitation admits a maximum of ${invitation.attendeeLimit} ${invitation.attendeeLimit === 1 ? 'guest' : 'guests'}`);
+        // The guest may type each companion's name; without one a companion is registered as
+        // "<invitee> +1", "<invitee> +2", …
+        const attendees = body.attendees.map((attendee, index) => (index === 0 ? attendee : { ...attendee, fullName: attendee.fullName?.trim() || companionName(body.attendees[0].fullName, index) }));
         const requestedCharacterId = body.characterId || body.attendees.find((attendee) => attendee.characterId)?.characterId || null;
         const reservation = await Invitation.findOneAndUpdate(
           { _id: invitation._id, tokenHash, status: 'PENDING', registeredParticipantCount: 0 },

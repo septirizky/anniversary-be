@@ -30,7 +30,7 @@ function invitationFilter(query) {
   if (query.status && ['PENDING', 'ATTENDING', 'DECLINED', 'REVOKED'].includes(query.status)) filter.status = query.status;
   if (query.search) {
     const escaped = String(query.search).trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.$or = [{ recipientName: { $regex: escaped, $options: 'i' } }, { recipientPhone: { $regex: escaped, $options: 'i' } }, { invitationCode: { $regex: escaped, $options: 'i' } }];
+    filter.$or = ['recipientName', 'recipientPhone', 'invitationCode', 'note', 'sentBy'].map((field) => ({ [field]: { $regex: escaped, $options: 'i' } }));
   }
   return filter;
 }
@@ -59,6 +59,9 @@ export async function exportInvitations(req, res, next) {
       item.invitationCode,
       item.recipientName,
       item.recipientPhone,
+      String(item.attendeeLimit),
+      item.note || '',
+      item.sentBy || '',
       STATUS_LABELS[item.status] || item.status,
       `${item.registeredParticipantCount}/${item.attendeeLimit}`,
       links[index] || (item.status === 'REVOKED' ? '(dibatalkan)' : '(link belum dapat dibuat - coba ekspor ulang)'),
@@ -66,11 +69,11 @@ export async function exportInvitations(req, res, next) {
     ]);
     const file = buildXlsx({
       sheetName: 'Undangan',
-      header: ['Kode undangan', 'Nama penerima', 'Nomor WhatsApp', 'Status', 'Peserta terdaftar', 'Link undangan', 'Dibuat (WIB)'],
+      header: ['Kode undangan', 'Nama penerima', 'Nomor WhatsApp', 'Jumlah', 'Keterangan', 'Pengirim undangan', 'Status', 'Peserta terdaftar', 'Link undangan', 'Dibuat (WIB)'],
       rows,
-      widths: [16, 28, 18, 16, 16, 70, 22],
+      widths: [16, 28, 18, 9, 40, 20, 16, 16, 70, 22],
     });
-    await AuditLog.create({ actorUserId: req.user._id, action: 'INVITATIONS_EXPORTED', entityType: 'invitation', requestId: req.id, metadata: { count: rows.length, withLinks: rows.filter((row) => row[5].startsWith('http')).length } });
+    await AuditLog.create({ actorUserId: req.user._id, action: 'INVITATIONS_EXPORTED', entityType: 'invitation', requestId: req.id, metadata: { count: rows.length, withLinks: rows.filter((row) => row[8].startsWith('http')).length } });
     const stamp = new Date().toISOString().slice(0, 10);
     res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.set('Content-Disposition', `attachment; filename="undangan-bdg-25th-${stamp}.xlsx"`);

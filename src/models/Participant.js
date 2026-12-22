@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const participantSchema = new mongoose.Schema({
   participantCode: { type: String, required: true, unique: true },
   invitationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Invitation', required: true, index: true },
-  attendeeIndex: { type: Number, required: true, min: 0, max: 1 },
+  attendeeIndex: { type: Number, required: true, min: 0, max: 9 }, // 0 = invitee, 1.. = companions
   fullName: { type: String, required: true, trim: true, maxlength: 120 },
   phone: { type: String, trim: true, maxlength: 30, default: '' },
   outlet: { type: String, trim: true, maxlength: 120, default: '' },
